@@ -390,9 +390,13 @@
     .audio-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); align-items:center; justify-content:center; z-index:10004; padding:12px; }
     .audio-overlay-content { width:min(1100px, calc(100vw - 24px)); height:min(90vh, 900px); max-height:calc(100dvh - 24px); min-width:min(280px, calc(100vw - 24px)); min-height:240px; overflow:auto; resize:both; padding:16px; background:#242424; color:#fff; border:1px solid rgba(255,255,255,0.18); border-radius:8px; overscroll-behavior:contain; }
     .audio-overlay-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    .audio-overlay-title-group { display:flex; align-items:center; gap:8px; }
     .audio-overlay-header h2 { margin:0; font-size:18px; }
-    .audio-overlay-actions { display:flex; gap:8px; }
+    .audio-overlay-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
     .audio-add-toggle { width:36px; height:32px; padding:0; font-size:22px; line-height:1; }
+    .audio-compose-toggle { min-width:30px; width:30px; height:28px; padding:0; font-size:18px; line-height:1; }
+    .audio-compose-toggle.active { background:#eab308; color:#222; }
+    .audio-minor-toggle { min-width:34px; height:28px; padding:0 5px; font-size:14px; line-height:1; }
     .audio-section { margin-top:16px; padding-top:14px; border-top:1px solid #4a4a4a; }
     .audio-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
     .audio-section-heading h3 { margin:0; font-size:15px; }
@@ -412,11 +416,25 @@
     .audio-mp3-items { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; margin-top:12px; }
     .audio-mp3-item { display:flex; align-items:center; gap:3px; padding:3px; border:1px solid transparent; border-radius:8px; background:#303030; }
     .audio-mp3-item.selected { border-color:var(--gold); background:#403a22; }
+    .audio-mp3-item.in-composition { border-color:#d6a900; background:#39331f; }
     .audio-mp3-item-play { max-width:260px; border:0; padding:6px 9px; background:transparent; color:#fff; font:inherit; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
     .audio-mp3-item-play:hover, .audio-mp3-item.selected .audio-mp3-item-play { color:var(--gold); }
     .audio-mp3-item-action { border:0; padding:5px; border-radius:5px; background:transparent; color:#bbb; font-size:12px; cursor:pointer; }
     .audio-mp3-item-action:hover, .audio-mp3-item-action:focus-visible { background:#505050; color:#fff; }
     .audio-mp3-empty { width:100%; margin:4px 0; color:#bbb; font-size:14px; }
+    .audio-composition-preview { display:flex; align-items:center; gap:5px; width:100%; min-height:30px; margin-top:7px; padding:3px 4px; overflow-x:auto; }
+    .audio-composition-preview[hidden], .audio-minor-picker[hidden] { display:none; }
+    .audio-composition-chip { flex:0 0 auto; padding:3px 7px; border:1px solid #c9a400; border-radius:6px; background:rgba(234,179,8,0.12); color:#f5dc65; font-size:12px; white-space:nowrap; cursor:pointer; }
+    .audio-composition-chip:hover { background:rgba(234,179,8,0.24); }
+    .audio-composition-play { flex:0 0 auto; border:1px solid #b5a029; border-radius:6px; padding:4px 9px; background:#3e381d; color:#ffe66a; font-size:12px; font-weight:700; white-space:nowrap; cursor:pointer; }
+    .audio-composition-play:hover:not(:disabled) { background:#5a4f20; }
+    .audio-composition-play:disabled { opacity:0.5; cursor:not-allowed; }
+    .audio-minor-picker { margin:8px 0 0; padding:9px; border:1px solid #675b2b; border-radius:7px; background:#2b2920; }
+    .audio-minor-picker-heading { margin:0 0 7px; color:#f5dc65; font-size:13px; }
+    .audio-minor-options { display:flex; flex-wrap:wrap; gap:6px; }
+    .audio-minor-option { border:1px solid #71652d; border-radius:6px; padding:5px 8px; background:#383321; color:#f5dc65; cursor:pointer; }
+    .audio-minor-option:hover, .audio-minor-option.selected { background:#64551b; }
+    .audio-minor-empty { margin:0; color:#bbb; font-size:13px; }
     .audio-items { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 150px), 190px)); justify-content:center; gap:12px; align-items:start; }
     .audio-item { position:relative; min-width:0; overflow:hidden; aspect-ratio:16 / 9; background:#191919; border:1px solid #444; border-radius:4px; }
     .audio-item-link, .audio-item-thumbnail { display:block; width:100%; height:100%; }
@@ -436,6 +454,8 @@
     .audio-edit-actions { display:flex; justify-content:flex-end; gap:8px; }
     @media (max-width:600px) {
       .audio-overlay-content { padding:12px; }
+      .audio-overlay-header { align-items:flex-start; flex-wrap:wrap; }
+      .audio-overlay-actions { justify-content:flex-start; }
       .audio-items { grid-template-columns:repeat(auto-fit, minmax(min(100%, 130px), 170px)); gap:8px; }
       .audio-item-delete { opacity:1; }
       .audio-mp3-form { grid-template-columns:1fr; }
@@ -550,14 +570,22 @@
     <div id="audio-overlay" class="audio-overlay" aria-hidden="true">
       <section class="audio-overlay-content" role="dialog" aria-modal="true" aria-labelledby="audio-overlay-title">
         <div class="audio-overlay-header">
-          <h2 id="audio-overlay-title">Music</h2>
+          <div class="audio-overlay-title-group">
+            <h2 id="audio-overlay-title">Music</h2>
+            <button type="button" class="btn btn-secondary audio-compose-toggle" id="audio-compose-toggle" aria-label="Combine clips" aria-pressed="false" title="Combine clips">+</button>
+            <button type="button" class="btn btn-secondary audio-minor-toggle" id="audio-minor-toggle" aria-label="Add minor clips" aria-expanded="false" title="Add minor clips" disabled>//</button>
+          </div>
           <div class="audio-overlay-actions">
-            <button type="button" class="btn btn-primary audio-add-toggle" id="audio-mp3-add-toggle" aria-label="Add MP3 item" aria-expanded="false">+</button>
+            <button type="button" class="btn btn-primary" id="audio-mp3-add-toggle" aria-label="Add MP3 item" aria-expanded="false">Add MP3</button>
             <button type="button" class="btn btn-secondary" id="audio-refresh" aria-label="Refresh available MP3 files">Refresh MP3s</button>
             <button type="button" class="btn btn-secondary" id="audio-close-btn" aria-label="Close music">Close</button>
           </div>
         </div>
         <audio id="audio-player" class="audio-player" controls preload="none" hidden></audio>
+        <div id="audio-minor-picker" class="audio-minor-picker" hidden>
+          <h3 class="audio-minor-picker-heading">Minor clips · audio/Sub</h3>
+          <div id="audio-minor-options" class="audio-minor-options"></div>
+        </div>
         <form id="audio-mp3-add-form" class="audio-mp3-form" hidden>
           <label>Title
             <input id="audio-mp3-title" type="text" maxlength="160" required placeholder="MP3 title" />
@@ -576,6 +604,7 @@
           </div>
         </form>
         <div id="audio-mp3-items" class="audio-mp3-items" aria-live="polite"></div>
+        <div id="audio-composition-preview" class="audio-composition-preview" hidden aria-label="Clips in this combination"></div>
         <p id="audio-mp3-status" class="audio-mp3-status" role="status"></p>
         <section class="audio-section" aria-labelledby="youtube-section-title">
           <div class="audio-section-heading">
@@ -620,7 +649,7 @@
   <script type="module">
     // Firebase, deleteField
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-    import { getFirestore, collection, doc, setDoc, getDocs, getDoc, deleteDoc, deleteField, query, where } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+    import { getFirestore, collection, doc, setDoc, getDocs, getDoc, deleteDoc, deleteField, writeBatch, query, where } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCdzIu5PwO5KiZmdFCNCOvJY1R6JHgkKjM",
@@ -726,6 +755,11 @@
     const audioItemsDiv = document.getElementById("audio-items");
     const audioStatus = document.getElementById("audio-status");
     const audioMp3AddToggleBtn = document.getElementById("audio-mp3-add-toggle");
+    const audioComposeToggleBtn = document.getElementById("audio-compose-toggle");
+    const audioMinorToggleBtn = document.getElementById("audio-minor-toggle");
+    const audioMinorPicker = document.getElementById("audio-minor-picker");
+    const audioMinorOptionsDiv = document.getElementById("audio-minor-options");
+    const audioCompositionPreview = document.getElementById("audio-composition-preview");
     const audioRefreshBtn = document.getElementById("audio-refresh");
     const audioMp3AddForm = document.getElementById("audio-mp3-add-form");
     const audioMp3Title = document.getElementById("audio-mp3-title");
@@ -745,9 +779,17 @@
     const audioEditSaveBtn = document.getElementById("audio-edit-save");
     let cachedAudioItems = null;
     let availableAudioFiles = [];
+    let availableMinorAudioFiles = [];
     let audioFilesError = "";
+    let audioMinorFilesError = "";
     let audioTracks = [];
     let selectedAudioId = null;
+    let combiningAudioTracks = false;
+    let audioCompositionOwnerId = null;
+    let audioCompositionTrackIds = [];
+    let audioCompositionMinorClips = [];
+    let audioPlaybackQueue = [];
+    let audioPlaybackIndex = -1;
     let editingAudioTrack = null;
     let audioEditSegments = [];
     let audioEditText = "";
@@ -1110,26 +1152,44 @@
       select.value = selectedFile || "";
     }
 
+    async function loadAudioFileIndex(indexPath) {
+      const response = await fetch(new URL(indexPath, window.location.href), { cache: "no-store" });
+      if (!response.ok) throw new Error(`Audio inventory request returned ${response.status} for ${indexPath}.`);
+      const files = await response.json();
+      if (!Array.isArray(files) || files.some((name) =>
+        typeof name !== "string" ||
+        name !== name.split(/[\\/]/).pop() ||
+        !/\.(mp3|ogg|wav|m4a|aac)$/i.test(name)
+      )) {
+        throw new Error(`${indexPath} must be a list of supported audio filenames.`);
+      }
+      return [...new Set(files)];
+    }
+
     async function refreshAvailableAudioFiles() {
-      try {
-        const response = await fetch(new URL("audio/index.json", window.location.href), { cache: "no-store" });
-        if (!response.ok) throw new Error(`Audio inventory request returned ${response.status}.`);
-        const files = await response.json();
-        if (!Array.isArray(files) || files.some((name) =>
-          typeof name !== "string" ||
-          name !== name.split(/[\\/]/).pop() ||
-          !/\.(mp3|ogg|wav|m4a|aac)$/i.test(name)
-        )) {
-          throw new Error("Audio inventory must be a list of supported audio filenames.");
-        }
-        availableAudioFiles = [...new Set(files)];
+      const [mainResult, minorResult] = await Promise.allSettled([
+        loadAudioFileIndex("audio/index.json"),
+        loadAudioFileIndex("audio/Sub/index.json")
+      ]);
+      if (mainResult.status === "fulfilled") {
+        availableAudioFiles = mainResult.value;
         audioFilesError = "";
-      } catch (error) {
-        audioFilesError = "Couldn't load available MP3 files. Check audio/index.json and refresh.";
-        console.error("Unable to load available MP3 files:", error);
+      } else {
+        availableAudioFiles = [];
+        audioFilesError = "Couldn't load main MP3 files. Check audio/index.json and refresh.";
+        console.error("Unable to load main MP3 files:", mainResult.reason);
+      }
+      if (minorResult.status === "fulfilled") {
+        availableMinorAudioFiles = minorResult.value;
+        audioMinorFilesError = "";
+      } else {
+        availableMinorAudioFiles = [];
+        audioMinorFilesError = "Couldn't load minor MP3 files. Check audio/Sub/index.json and refresh.";
+        console.error("Unable to load minor MP3 files:", minorResult.reason);
       }
       populateAudioFileSelect(audioMp3File, audioMp3File.value);
       populateAudioFileSelect(audioEditFile, audioEditFile.value);
+      renderAudioMinorOptions();
     }
 
     function audioFileUrl(fileName) {
@@ -1183,31 +1243,229 @@
       if (!container.hasChildNodes()) container.appendChild(document.createTextNode(""));
     }
 
+    function renderAudioCompositionPreview() {
+      audioCompositionPreview.replaceChildren();
+      audioCompositionPreview.hidden = !combiningAudioTracks;
+      if (!combiningAudioTracks) return;
+
+      const selectedTracks = audioCompositionTrackIds
+        .map((id) => audioTracks.find((track) => track.id === id))
+        .filter(Boolean);
+      const selectedClips = [
+        ...selectedTracks.map((track) => ({
+          label: track.title || "Untitled audio",
+          kind: "track",
+          id: track.id
+        })),
+        ...audioCompositionMinorClips.map((clip, index) => ({
+          label: clip.title || clip.audioFile,
+          kind: "minor",
+          index
+        }))
+      ];
+      const playClips = [
+        ...selectedTracks.map((track) => ({ title: track.title || "Untitled audio", audioFile: track.audioFile })),
+        ...audioCompositionMinorClips.map((clip) => ({ title: clip.title || clip.audioFile, audioFile: clip.audioFile }))
+      ];
+      if (!selectedClips.length) {
+        const hint = document.createElement("span");
+        hint.className = "audio-mp3-empty";
+        hint.textContent = "Choose a main title to start the combination.";
+        audioCompositionPreview.appendChild(hint);
+        return;
+      }
+
+      selectedClips.forEach((clip) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "audio-composition-chip";
+        chip.textContent = clip.label;
+        chip.title = "Click or right-click to remove this clip";
+        const removeClip = () => {
+          if (clip.kind === "track") {
+            removeCompositionTrack(clip.id);
+          } else {
+            audioCompositionMinorClips.splice(clip.index, 1);
+            renderAudioTracks();
+            saveAudioComposition(audioCompositionOwnerId);
+          }
+        };
+        chip.addEventListener("click", removeClip);
+        chip.addEventListener("contextmenu", (event) => {
+          event.preventDefault();
+          removeClip();
+        });
+        audioCompositionPreview.appendChild(chip);
+      });
+
+      const playButton = document.createElement("button");
+      playButton.type = "button";
+      playButton.className = "audio-composition-play";
+      playButton.textContent = "▶ Play";
+      playButton.setAttribute("aria-label", "Play combined clips");
+      playButton.disabled = !audioCompositionOwnerId || !playClips.some((clip) => clip.audioFile);
+      playButton.addEventListener("click", playAudioComposition);
+      audioCompositionPreview.appendChild(playButton);
+    }
+
+    function renderAudioMinorOptions() {
+      audioMinorOptionsDiv.replaceChildren();
+      if (audioMinorFilesError) {
+        const errorMessage = document.createElement("p");
+        errorMessage.className = "audio-minor-empty";
+        errorMessage.textContent = audioMinorFilesError;
+        audioMinorOptionsDiv.appendChild(errorMessage);
+        return;
+      }
+      if (!availableMinorAudioFiles.length) {
+        const emptyMessage = document.createElement("p");
+        emptyMessage.className = "audio-minor-empty";
+        emptyMessage.textContent = "No minor audio files found in audio/Sub.";
+        audioMinorOptionsDiv.appendChild(emptyMessage);
+        return;
+      }
+
+      availableMinorAudioFiles.forEach((fileName) => {
+        const audioFile = `Sub/${fileName}`;
+        const selected = audioCompositionMinorClips.some((clip) => clip.audioFile === audioFile);
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "audio-minor-option" + (selected ? " selected" : "");
+        option.textContent = fileName.replace(/\.[^.]+$/, "");
+        option.setAttribute("aria-pressed", String(selected));
+        option.addEventListener("click", () => {
+          if (selected) {
+            audioCompositionMinorClips = audioCompositionMinorClips.filter((clip) => clip.audioFile !== audioFile);
+          } else {
+            audioCompositionMinorClips.push({
+              title: fileName.replace(/\.[^.]+$/, ""),
+              audioFile
+            });
+          }
+          renderAudioTracks();
+          renderAudioMinorOptions();
+          if (audioCompositionOwnerId) saveAudioComposition(audioCompositionOwnerId);
+        });
+        audioMinorOptionsDiv.appendChild(option);
+      });
+    }
+
+    async function saveAudioComposition(previousOwnerId = null) {
+      if (!previousOwnerId && !audioCompositionOwnerId) return;
+      const batch = writeBatch(db);
+      if (previousOwnerId && previousOwnerId !== audioCompositionOwnerId) {
+        batch.set(doc(db, AUDIO_COLLECTION, previousOwnerId), {
+          combinedTrackIds: deleteField(),
+          minorClips: deleteField(),
+          updatedAt: Date.now()
+        }, { merge: true });
+      }
+      if (audioCompositionOwnerId) {
+        batch.set(doc(db, AUDIO_COLLECTION, audioCompositionOwnerId), {
+          combinedTrackIds: [...audioCompositionTrackIds],
+          minorClips: audioCompositionMinorClips.map((clip) => ({ ...clip })),
+          updatedAt: Date.now()
+        }, { merge: true });
+      }
+      try {
+        await batch.commit();
+        audioTracks = audioTracks.map((track) => {
+          if (track.id === previousOwnerId && previousOwnerId !== audioCompositionOwnerId) {
+            const { combinedTrackIds, minorClips, ...rest } = track;
+            return rest;
+          }
+          if (track.id === audioCompositionOwnerId) {
+            return {
+              ...track,
+              combinedTrackIds: [...audioCompositionTrackIds],
+              minorClips: audioCompositionMinorClips.map((clip) => ({ ...clip }))
+            };
+          }
+          return track;
+        });
+        audioMp3Status.textContent = audioCompositionOwnerId
+          ? `Saved combination for "${audioTracks.find((track) => track.id === audioCompositionOwnerId)?.title || "audio title"}".`
+          : "Combination cleared.";
+        renderAudioTracks();
+      } catch (error) {
+        audioMp3Status.textContent = "Couldn't save the clip combination. Check the Firestore permissions.";
+        console.error("Unable to save audio composition:", error);
+      }
+    }
+
+    async function removeCompositionTrack(trackId) {
+      const previousOwnerId = audioCompositionOwnerId;
+      const index = audioCompositionTrackIds.indexOf(trackId);
+      if (index < 0) return;
+      audioCompositionTrackIds.splice(index, 1);
+      if (trackId === audioCompositionOwnerId) {
+        audioCompositionOwnerId = audioCompositionTrackIds[0] || null;
+        if (!audioCompositionOwnerId) audioCompositionMinorClips = [];
+      }
+      renderAudioTracks();
+      await saveAudioComposition(previousOwnerId);
+    }
+
+    async function toggleCompositionTrack(track) {
+      const previousOwnerId = audioCompositionOwnerId;
+      if (!audioCompositionOwnerId) {
+        const pendingMinorClips = audioCompositionMinorClips;
+        audioCompositionOwnerId = track.id;
+        const existingIds = Array.isArray(track.combinedTrackIds)
+          ? track.combinedTrackIds.filter((id) => audioTracks.some((item) => item.id === id))
+          : [];
+        const hasSavedComposition = existingIds.includes(track.id);
+        audioCompositionTrackIds = hasSavedComposition ? existingIds : [track.id];
+        audioCompositionMinorClips = hasSavedComposition && Array.isArray(track.minorClips)
+          ? track.minorClips.filter((clip) => clip && typeof clip.audioFile === "string")
+            .map((clip) => ({
+              title: clip.title || clip.audioFile.replace(/^Sub\//, "").replace(/\.[^.]+$/, ""),
+              audioFile: clip.audioFile
+            }))
+          : pendingMinorClips;
+      } else if (audioCompositionTrackIds.includes(track.id)) {
+        await removeCompositionTrack(track.id);
+        return;
+      } else {
+        audioCompositionTrackIds.push(track.id);
+      }
+      renderAudioTracks();
+      await saveAudioComposition(previousOwnerId);
+    }
+
     function renderAudioTracks() {
       audioMp3ItemsDiv.replaceChildren();
       if (!audioTracks.length) {
         const emptyMessage = document.createElement("p");
         emptyMessage.className = "audio-mp3-empty";
-        emptyMessage.textContent = "No MP3 items yet. Use + to add one.";
+        emptyMessage.textContent = "No MP3 items yet. Use Add MP3 to add one.";
         audioMp3ItemsDiv.appendChild(emptyMessage);
+        renderAudioCompositionPreview();
         return;
       }
 
       audioTracks.forEach((track) => {
+        const inComposition = audioCompositionTrackIds.includes(track.id);
         const item = document.createElement("div");
-        item.className = "audio-mp3-item" + (track.id === selectedAudioId ? " selected" : "");
+        item.className = "audio-mp3-item" +
+          (track.id === selectedAudioId ? " selected" : "") +
+          (inComposition ? " in-composition" : "");
         item.dataset.id = track.id;
         const playButton = document.createElement("button");
         playButton.type = "button";
         playButton.className = "audio-mp3-item-play";
         playButton.textContent = track.title || "Untitled audio";
         playButton.setAttribute("aria-pressed", String(track.id === selectedAudioId));
-        playButton.setAttribute("aria-label", `Play ${track.title || "audio item"}`);
-        playButton.title = "Play audio; right-click to edit";
-        playButton.addEventListener("click", () => playAudioTrack(track));
+        playButton.setAttribute("aria-label", `${combiningAudioTracks ? "Add to combination" : "Play"} ${track.title || "audio item"}`);
+        playButton.title = combiningAudioTracks ? "Add or remove from combination" : "Play audio; right-click to edit";
+        playButton.addEventListener("click", () => {
+          if (combiningAudioTracks) toggleCompositionTrack(track);
+          else playAudioTrack(track);
+        });
         playButton.addEventListener("contextmenu", (event) => {
           event.preventDefault();
-          openAudioEdit(track);
+          if (combiningAudioTracks && inComposition) removeCompositionTrack(track.id);
+          else if (!combiningAudioTracks) openAudioEdit(track);
         });
 
         const deleteButton = document.createElement("button");
@@ -1224,6 +1482,7 @@
         item.append(playButton, deleteButton);
         audioMp3ItemsDiv.appendChild(item);
       });
+      renderAudioCompositionPreview();
     }
 
     async function loadAudioTracks() {
@@ -1238,7 +1497,7 @@
           .filter((item) => item.kind === "audio-track")
           .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
         renderAudioTracks();
-        audioMp3Status.textContent = audioFilesError;
+        audioMp3Status.textContent = [audioFilesError, audioMinorFilesError].filter(Boolean).join(" ");
       } catch (error) {
         renderAudioTracks();
         audioMp3Status.textContent = "Couldn't load saved MP3 items. Check the Firestore permissions.";
@@ -1255,26 +1514,65 @@
         item.classList.toggle("selected", selected);
         item.querySelector(".audio-mp3-item-play").setAttribute("aria-pressed", String(selected));
       });
-      if (!track.audioFile) {
+      const hasComposition = Array.isArray(track.combinedTrackIds) && track.combinedTrackIds[0] === track.id;
+      const compositionTracks = hasComposition
+        ? track.combinedTrackIds.map((id) => audioTracks.find((item) => item.id === id)).filter(Boolean)
+        : [track];
+      startAudioQueue(track, [
+        ...compositionTracks.map((item) => ({ title: item.title || "Untitled audio", audioFile: item.audioFile })),
+        ...(hasComposition && Array.isArray(track.minorClips)
+          ? track.minorClips.map((clip) => ({ title: clip.title || clip.audioFile, audioFile: clip.audioFile }))
+          : [])
+      ], wasSelected);
+    }
+
+    function playAudioComposition() {
+      const ownerTrack = audioTracks.find((track) => track.id === audioCompositionOwnerId);
+      if (!ownerTrack) return;
+      const wasSelected = selectedAudioId === ownerTrack.id;
+      selectedAudioId = ownerTrack.id;
+      audioMp3ItemsDiv.querySelectorAll(".audio-mp3-item").forEach((item) => {
+        const selected = item.dataset.id === ownerTrack.id;
+        item.classList.toggle("selected", selected);
+        item.querySelector(".audio-mp3-item-play").setAttribute("aria-pressed", String(selected));
+      });
+      const compositionTracks = audioCompositionTrackIds
+        .map((id) => audioTracks.find((track) => track.id === id))
+        .filter(Boolean);
+      startAudioQueue(ownerTrack, [
+        ...compositionTracks.map((track) => ({ title: track.title || "Untitled audio", audioFile: track.audioFile })),
+        ...audioCompositionMinorClips.map((clip) => ({ title: clip.title || clip.audioFile, audioFile: clip.audioFile }))
+      ], wasSelected);
+    }
+
+    function startAudioQueue(track, clips, wasSelected) {
+      audioPlaybackQueue = clips.filter((item) => item.audioFile);
+      audioPlaybackIndex = 0;
+      if (!audioPlaybackQueue.length) {
         audioPlayer.pause();
         audioPlayer.removeAttribute("src");
         audioPlayer.load();
         audioPlayer.hidden = true;
-        audioMp3Status.textContent = "This item has no audio file attached. Right-click it to edit.";
+        audioMp3Status.textContent = `No playable clips in "${track.title || "this combination"}".`;
         return;
       }
-      const source = audioFileUrl(track.audioFile);
+      const source = audioFileUrl(audioPlaybackQueue[0].audioFile);
       if (wasSelected && audioPlayer.src === source && !audioPlayer.paused) {
         audioPlayer.pause();
         audioMp3Status.textContent = `Paused: ${track.title}`;
         return;
       }
-      if (audioPlayer.src !== source) audioPlayer.src = source;
+      playNextAudioInQueue();
+    }
+
+    function playNextAudioInQueue() {
+      if (audioPlaybackIndex < 0 || audioPlaybackIndex >= audioPlaybackQueue.length) return;
+      const clip = audioPlaybackQueue[audioPlaybackIndex];
+      audioPlayer.src = audioFileUrl(clip.audioFile);
       audioPlayer.hidden = false;
-      audioMp3Status.textContent = `Loading: ${track.title}`;
+      audioMp3Status.textContent = `Loading: ${clip.title}`;
       audioPlayer.play().catch((error) => {
-        if (selectedAudioId !== track.id) return;
-        audioMp3Status.textContent = `Couldn't play "${track.title}". Check that the audio file is available.`;
+        audioMp3Status.textContent = `Couldn't play "${clip.title}". Check that the audio file is available.`;
         console.error("Unable to play MP3 item:", error);
       });
     }
@@ -1473,6 +1771,16 @@
       audioAddToggleBtn.setAttribute("aria-expanded", "false");
       audioMp3AddForm.hidden = true;
       audioMp3AddToggleBtn.setAttribute("aria-expanded", "false");
+      combiningAudioTracks = false;
+      audioComposeToggleBtn.classList.remove("active");
+      audioComposeToggleBtn.setAttribute("aria-pressed", "false");
+      audioMinorToggleBtn.disabled = true;
+      audioMinorPicker.hidden = true;
+      audioMinorToggleBtn.setAttribute("aria-expanded", "false");
+      audioCompositionOwnerId = null;
+      audioCompositionTrackIds = [];
+      audioCompositionMinorClips = [];
+      renderAudioTracks();
       audioLinkInput.value = "";
       audioStatus.textContent = "";
     }
@@ -1483,6 +1791,31 @@
       audioAddForm.hidden = !audioAddForm.hidden;
       audioAddToggleBtn.setAttribute("aria-expanded", String(!audioAddForm.hidden));
       if (!audioAddForm.hidden) audioLinkInput.focus();
+    });
+    audioComposeToggleBtn.addEventListener("click", () => {
+      const enteringCombineMode = !combiningAudioTracks;
+      combiningAudioTracks = enteringCombineMode;
+      if (enteringCombineMode) {
+        audioCompositionOwnerId = null;
+        audioCompositionTrackIds = [];
+        audioCompositionMinorClips = [];
+      }
+      audioMinorPicker.hidden = true;
+      audioMinorToggleBtn.setAttribute("aria-expanded", "false");
+      audioMinorToggleBtn.disabled = !combiningAudioTracks;
+      audioComposeToggleBtn.classList.toggle("active", combiningAudioTracks);
+      audioComposeToggleBtn.setAttribute("aria-pressed", String(combiningAudioTracks));
+      audioMp3Status.textContent = combiningAudioTracks
+        ? "Combine mode: click the first main title, then add other titles."
+        : "";
+      renderAudioTracks();
+      if (combiningAudioTracks) audioMinorToggleBtn.focus();
+    });
+    audioMinorToggleBtn.addEventListener("click", () => {
+      if (!combiningAudioTracks) return;
+      audioMinorPicker.hidden = !audioMinorPicker.hidden;
+      audioMinorToggleBtn.setAttribute("aria-expanded", String(!audioMinorPicker.hidden));
+      renderAudioMinorOptions();
     });
     audioOverlay.addEventListener("click", (event) => {
       if (event.target === audioOverlay) closeAudioOverlay();
@@ -1571,10 +1904,10 @@
     });
     audioRefreshBtn.addEventListener("click", async () => {
       audioRefreshBtn.disabled = true;
-      audioMp3Status.textContent = "Refreshing available MP3 files...";
+      audioMp3Status.textContent = "Refreshing main and minor MP3 files...";
       await refreshAvailableAudioFiles();
-      audioMp3Status.textContent = audioFilesError ||
-        `Found ${availableAudioFiles.length} available audio file${availableAudioFiles.length === 1 ? "" : "s"}.`;
+      audioMp3Status.textContent = [audioFilesError, audioMinorFilesError].filter(Boolean).join(" ") ||
+        `Found ${availableAudioFiles.length} main and ${availableMinorAudioFiles.length} minor audio file${availableMinorAudioFiles.length === 1 ? "" : "s"}.`;
       audioRefreshBtn.disabled = false;
     });
     audioEditCancelBtn.addEventListener("click", closeAudioEdit);
@@ -1634,10 +1967,13 @@
       audioMp3Status.textContent = "Couldn't load this audio file. Refresh the available files and try again.";
     });
     audioPlayer.addEventListener("ended", () => {
-      if (selectedAudioId) {
-        const track = audioTracks.find((item) => item.id === selectedAudioId);
-        if (track) audioMp3Status.textContent = `Finished: ${track.title}`;
+      audioPlaybackIndex += 1;
+      if (audioPlaybackIndex < audioPlaybackQueue.length) {
+        playNextAudioInQueue();
+        return;
       }
+      const track = audioTracks.find((item) => item.id === selectedAudioId);
+      if (track) audioMp3Status.textContent = `Finished: ${track.title}`;
     });
 
     function getOrderedPages(pageRows) {
