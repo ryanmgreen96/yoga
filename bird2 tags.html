@@ -3540,6 +3540,7 @@
         if (deleteMode || checkMode) return;
         e.preventDefault();
         e.stopPropagation();
+        if (window.innerWidth < 1000) return;
         void moveItemToFrontOfGroup(it.id);
       });
 
